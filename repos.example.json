@@ -1,0 +1,15 @@
+[
+  {
+    "id": "group/tangselhub-frontend",
+    "name": "TANGSELHUB",
+    "url": "https://dev-tangsel-hub.aplikasimu.my.id/",
+    "branch": "main"
+  },
+  {
+    "id": "group/anggur-app",
+    "name": "APLIKASI ANGGUR VERSI TERBARU",
+    "url": "https://anggur.tangerangselatankota.go.id/",
+    "branch": ""
+  }
+]
+

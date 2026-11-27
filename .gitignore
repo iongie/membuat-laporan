@@ -1,0 +1,6 @@
+.env
+*.exe
+Laporan Aktivitas *.docx
+!Oktober 2026 - New Template.docx
+
+*.docx

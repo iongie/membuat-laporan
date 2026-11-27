@@ -1,0 +1,8 @@
+# Generator Laporan Aktivitas GitLab ke DOCX (Alat CLI Pribadi - Versi Terkuat)
+
+- What it is: Alat CLI pribadi berbasis Go (*zero-friction*, sekali perintah dengan parameter bulan dan tahun) yang membaca konfigurasi dari `.env` dan pemetaan repositori-ke-URL, mengambil maksimal 3 commit per tanggal dari GitLab, meminta Ollama (`qwen3-coder:30b`) menghasilkan keluaran JSON terstruktur berbahasa Indonesia sesuai gaya laporan resmi, lalu menyuntikkannya langsung ke salinan template `.docx` (`Oktober 2026 - New Template.docx`) tanpa merusak tata letak maupun blok tanda tangan.
+- Who it is for: Penggunaan pribadi (Gigih Santoso — Tenaga Ahli System Development - Full stack Developer 3) untuk menyusun laporan aktivitas bulanan tanpa penyuntingan Word manual.
+- What it sells, at what price: Bukan SaaS dan tidak dijual; alat pribadi gratis (Rp 0) untuk menghemat waktu pembuatan laporan bulanan.
+- Where and how: Dijalankan secara lokal lewat satu perintah CLI Go (`--month`, `--year`), membaca kredensial (`GITLAB_TOKEN`, `OLLAMA_URL`, `OLLAMA_MODEL`) dari `.env`, memetakan proyek GitLab ke `Url` aplikasi lewat file konfigurasi lokal, memproses ringkasan ke server Ollama lokal (`http://192.168.175.109:11434`), dan menghasilkan file `.docx` siap pakai.
+- Budget and constraints: Menggunakan bahasa Go saja, tanpa biaya langganan, kredensial wajib di `.env` (tidak di-hardcode), maksimal 3 commit per tanggal dengan aturan seleksi yang jelas, validasi skema JSON dari output AI, serta menjaga keutuhan struktur `Oktober 2026 - New Template.docx` (identitas pelapor, tabel aktivitas harian, dan tabel tanda tangan pejabat).
+
