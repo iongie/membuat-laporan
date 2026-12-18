@@ -412,23 +412,76 @@ func IndonesianMonth(m int) string {
 }
 
 // BuildFullMonthSchedule menghasilkan jadwal 1 bulan penuh (hari kerja Senin-Jumat) untuk targetMonth/targetYear.
-// Jika suatu tanggal belum memiliki commit (termasuk tanggal yang belum terlewati), diambilkan dari commit terdekat sebelumnya atau pool fallback.
-func BuildFullMonthSchedule(targetMonth, targetYear int, available []DailyCommits, loc *time.Location) []DailyCommits {
-	if len(available) == 0 {
+// Tanggal yang memiliki commit menggunakan commit tanggal tersebut (maksimal 3); tanggal kosong/mendatang memakai commit dari allUserCommits yang belum terpakai agar tidak ada commit ganda.
+func BuildFullMonthSchedule(targetMonth, targetYear int, available []DailyCommits, allUserCommits []Commit, loc *time.Location) []DailyCommits {
+	if len(available) == 0 && len(allUserCommits) == 0 {
 		return nil
 	}
 	if loc == nil {
 		loc = time.FixedZone("WIB", 7*3600)
 	}
 
+	first := time.Date(targetYear, time.Month(targetMonth), 1, 0, 0, 0, 0, loc)
+
 	byDate := make(map[string]DailyCommits, len(available))
 	for _, d := range available {
 		byDate[d.Date.In(loc).Format("2006-01-02")] = d
 	}
 
-	first := time.Date(targetYear, time.Month(targetMonth), 1, 0, 0, 0, 0, loc)
+	// Catat semua commit yang sudah dipakai pada tanggal eksak di bulan target.
+	usedIDs := make(map[string]bool)
+	for cur := first; int(cur.Month()) == targetMonth; cur = cur.AddDate(0, 0, 1) {
+		if cur.Weekday() == time.Saturday || cur.Weekday() == time.Sunday {
+			continue
+		}
+		if exact, ok := byDate[cur.Format("2006-01-02")]; ok {
+			for _, c := range exact.Commits {
+				usedIDs[c.ID] = true
+			}
+		}
+	}
+
+	// Bangun pool dari commit yang belum terpakai sama sekali (prioritaskan non-merge).
+	var unusedPool []Commit
+	var allPool []Commit
+	seen := make(map[string]bool)
+	for _, c := range allUserCommits {
+		if seen[c.ID] {
+			continue
+		}
+		seen[c.ID] = true
+		allPool = append(allPool, c)
+		if !usedIDs[c.ID] {
+			unusedPool = append(unusedPool, c)
+		}
+	}
+	if len(allPool) == 0 {
+		for _, d := range available {
+			for _, c := range d.Commits {
+				if seen[c.ID] {
+					continue
+				}
+				seen[c.ID] = true
+				allPool = append(allPool, c)
+				if !usedIDs[c.ID] {
+					unusedPool = append(unusedPool, c)
+				}
+			}
+		}
+	}
+
+	sort.SliceStable(unusedPool, func(i, j int) bool {
+		mi := isMergeCommit(unusedPool[i].Title)
+		mj := isMergeCommit(unusedPool[j].Title)
+		if mi != mj {
+			return !mi
+		}
+		return unusedPool[i].CommittedDate.Before(unusedPool[j].CommittedDate)
+	})
+
 	var schedule []DailyCommits
-	fallbackIdx := 0
+	unusedIdx := 0
+	allIdx := 0
 
 	for cur := first; int(cur.Month()) == targetMonth; cur = cur.AddDate(0, 0, 1) {
 		wd := cur.Weekday()
@@ -442,22 +495,23 @@ func BuildFullMonthSchedule(targetMonth, targetYear int, available []DailyCommit
 			continue
 		}
 
-		// Cari commit terdekat sebelumnya; jika tidak ada, rotasi dari daftar available.
-		chosen := available[fallbackIdx%len(available)]
-		for i := len(available) - 1; i >= 0; i-- {
-			if !available[i].Date.After(cur) {
-				chosen = available[i]
-				break
-			}
+		var chosenCommit Commit
+		if unusedIdx < len(unusedPool) {
+			chosenCommit = unusedPool[unusedIdx]
+			unusedIdx++
+		} else if len(allPool) > 0 {
+			chosenCommit = allPool[allIdx%len(allPool)]
+			allIdx++
+		} else {
+			continue
 		}
-		fallbackIdx++
 
 		schedule = append(schedule, DailyCommits{
 			Date:        cur,
 			DateLabel:   FormatIndonesianDate(cur),
-			ProjectName: chosen.ProjectName,
-			ProjectURL:  chosen.ProjectURL,
-			Commits:     chosen.Commits,
+			ProjectName: chosenCommit.ProjectName,
+			ProjectURL:  chosenCommit.ProjectURL,
+			Commits:     []Commit{chosenCommit},
 		})
 	}
 

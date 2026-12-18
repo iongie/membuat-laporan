@@ -32,14 +32,14 @@ func TestFetchDailyCommitsWithFallback(t *testing.T) {
 	repos := []config.RepoConfig{{ID: "g/p", Name: "APP"}}
 	user := gitlab.User{Name: "Gigih", Email: "gigih@example.com"}
 	fetcher.byMonth["2026-10"][0].AuthorEmail = "gigih@example.com"
-	days, gotMonth, gotYear, err := fetchDailyCommitsWithFallback(context.Background(), fetcher, repos, user, 11, 2026, 3, loc, 3)
+	days, allUser, gotMonth, gotYear, err := fetchDailyCommitsWithFallback(context.Background(), fetcher, repos, user, 11, 2026, 3, loc, 3)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if gotMonth != 10 || gotYear != 2026 {
 		t.Fatalf("diharapkan fallback ke 10/2026, dapat %d/%d", gotMonth, gotYear)
 	}
-	if len(days) != 1 || days[0].Commits[0].ID != "a1" {
+	if len(days) != 1 || days[0].Commits[0].ID != "a1" || len(allUser) != 1 {
 		t.Fatalf("hasil commit tidak sesuai: %+v", days)
 	}
 }

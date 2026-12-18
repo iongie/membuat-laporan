@@ -70,23 +70,32 @@ func indexString(s, sub string) int {
 func TestBuildFullMonthSchedule_FullWorkingDays(t *testing.T) {
 	loc := time.FixedZone("WIB", 7*3600)
 	d := time.Date(2026, 11, 2, 0, 0, 0, 0, loc)
+	allUser := []Commit{
+		{ID: "c1", ShortID: "c1", Title: "feat: awal bulan", ProjectName: "APP", ProjectURL: "https://app.test"},
+		{ID: "c2", ShortID: "c2", Title: "feat: fitur kedua", ProjectName: "APP", ProjectURL: "https://app.test"},
+		{ID: "c3", ShortID: "c3", Title: "feat: cadangan 1", ProjectName: "APP", ProjectURL: "https://app.test"},
+		{ID: "c4", ShortID: "c4", Title: "feat: cadangan 2", ProjectName: "APP", ProjectURL: "https://app.test"},
+	}
 	available := []DailyCommits{
 		{
 			Date:        d,
 			DateLabel:   FormatIndonesianDate(d),
 			ProjectName: "APP",
 			ProjectURL:  "https://app.test",
-			Commits:     []Commit{{ID: "c1", ShortID: "c1", Title: "feat: awal bulan"}},
+			Commits:     []Commit{allUser[0], allUser[1]},
 		},
 	}
 
-	got := BuildFullMonthSchedule(11, 2026, available, loc)
+	got := BuildFullMonthSchedule(11, 2026, available, allUser, loc)
 	// November 2026 memiliki 21 hari kerja (Senin-Jumat).
 	if len(got) != 21 {
 		t.Fatalf("diharapkan 21 hari kerja untuk November 2026, dapat %d", len(got))
 	}
 	if got[0].DateLabel != "Senin, 02 November 2026" {
 		t.Fatalf("hari kerja pertama salah: %s", got[0].DateLabel)
+	}
+	if got[1].Commits[0].ID != "c3" || got[2].Commits[0].ID != "c4" {
+		t.Fatalf("diharapkan fallback memakai commit yang belum terpakai (c3, c4), dapat %s dan %s", got[1].Commits[0].ID, got[2].Commits[0].ID)
 	}
 	if got[len(got)-1].DateLabel != "Senin, 30 November 2026" {
 		t.Fatalf("hari kerja terakhir salah: %s", got[len(got)-1].DateLabel)

@@ -49,7 +49,7 @@ func run(args []string) error {
 	}
 
 	loc := time.FixedZone("WIB", 7*3600)
-	days, sourceMonth, sourceYear, err := fetchDailyCommitsWithFallback(ctx, glClient, repos, currentUser, cfg.Month, cfg.Year, cfg.MaxCommitsPerDay, loc, 12)
+	days, allUserCommits, sourceMonth, sourceYear, err := fetchDailyCommitsWithFallback(ctx, glClient, repos, currentUser, cfg.Month, cfg.Year, cfg.MaxCommitsPerDay, loc, 12)
 	if err != nil {
 		return err
 	}
@@ -60,12 +60,11 @@ func run(args []string) error {
 			gitlab.IndonesianMonth(sourceMonth), sourceYear)
 	}
 
-	schedule := gitlab.BuildFullMonthSchedule(cfg.Month, cfg.Year, days, loc)
+	schedule := gitlab.BuildFullMonthSchedule(cfg.Month, cfg.Year, days, allUserCommits, loc)
 	fmt.Printf("Menyiapkan %d hari kerja penuh untuk %s %d (maksimal %d commit/tanggal). Mengambil git diff & merangkum dengan %s...\n",
 		len(schedule), gitlab.IndonesianMonth(cfg.Month), cfg.Year, cfg.MaxCommitsPerDay, cfg.OllamaModel)
 
 	diffCache := make(map[string]string)
-	reportCache := make(map[string]ollama.ActivityReport)
 	entries := make([]docx.Entry, 0, len(schedule))
 
 	for i, day := range schedule {
@@ -87,18 +86,10 @@ func run(args []string) error {
 			c.Diff = diffText
 		}
 
-		cacheKey := commitGroupKey(day.Commits)
-		report, ok := reportCache[cacheKey]
-		if !ok {
-			fmt.Printf("[%d/%d] %s (%d commit, proyek: %s)...\n", i+1, len(schedule), day.DateLabel, len(day.Commits), day.ProjectName)
-			var err error
-			report, err = aiClient.SummarizeDay(ctx, day)
-			if err != nil {
-				return fmt.Errorf("gagal merangkum %s: %w", day.DateLabel, err)
-			}
-			reportCache[cacheKey] = report
-		} else {
-			fmt.Printf("[%d/%d] %s (menggunakan ringkasan fallback, proyek: %s)...\n", i+1, len(schedule), day.DateLabel, day.ProjectName)
+		fmt.Printf("[%d/%d] %s (%d commit, proyek: %s)...\n", i+1, len(schedule), day.DateLabel, len(day.Commits), day.ProjectName)
+		report, err := aiClient.SummarizeDay(ctx, day)
+		if err != nil {
+			return fmt.Errorf("gagal merangkum %s: %w", day.DateLabel, err)
 		}
 
 		entries = append(entries, docx.Entry{
@@ -147,7 +138,7 @@ func fetchDailyCommitsWithFallback(
 	month, year, maxCommits int,
 	loc *time.Location,
 	maxLookbackMonths int,
-) ([]gitlab.DailyCommits, int, int, error) {
+) ([]gitlab.DailyCommits, []gitlab.Commit, int, int, error) {
 	base := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc)
 
 	for offset := 0; offset <= maxLookbackMonths; offset++ {
@@ -169,20 +160,12 @@ func fetchDailyCommitsWithFallback(
 		userCommits := gitlab.FilterCommitsByUser(allCommits, user, splitCSV(os.Getenv("GITLAB_AUTHOR_EMAILS")), splitCSV(os.Getenv("GITLAB_AUTHOR_NAMES")))
 		days := gitlab.SelectDailyCommits(userCommits, maxCommits, loc)
 		if len(days) > 0 {
-			return days, m, y, nil
+			return days, userCommits, m, y, nil
 		}
 	}
 
-	return nil, 0, 0, fmt.Errorf("tidak ada commit milik user ditemukan pada %s %d hingga %d bulan sebelumnya",
+	return nil, nil, 0, 0, fmt.Errorf("tidak ada commit milik user ditemukan pada %s %d hingga %d bulan sebelumnya",
 		gitlab.IndonesianMonth(month), year, maxLookbackMonths)
-}
-
-func commitGroupKey(commits []gitlab.Commit) string {
-	ids := make([]string, 0, len(commits))
-	for _, c := range commits {
-		ids = append(ids, c.ID)
-	}
-	return strings.Join(ids, ",")
 }
 
 func splitCSV(v string) []string {
