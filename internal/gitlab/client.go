@@ -412,8 +412,13 @@ func IndonesianMonth(m int) string {
 }
 
 // BuildFullMonthSchedule menghasilkan jadwal 1 bulan penuh (hari kerja Senin-Jumat) untuk targetMonth/targetYear.
-// Tanggal yang memiliki commit menggunakan commit tanggal tersebut (maksimal 3); tanggal kosong/mendatang memakai commit dari allUserCommits yang belum terpakai agar tidak ada commit ganda.
 func BuildFullMonthSchedule(targetMonth, targetYear int, available []DailyCommits, allUserCommits []Commit, loc *time.Location) []DailyCommits {
+	return BuildDateRangeSchedule(targetMonth, targetYear, 1, 0, available, allUserCommits, loc)
+}
+
+// BuildDateRangeSchedule menghasilkan jadwal hari kerja (Senin-Jumat) untuk rentang tanggal [startDay..endDay] di targetMonth/targetYear.
+// Jika endDay == 0 atau melebihi jumlah hari di bulan tersebut, otomatis dibatasi sampai akhir bulan.
+func BuildDateRangeSchedule(targetMonth, targetYear, startDay, endDay int, available []DailyCommits, allUserCommits []Commit, loc *time.Location) []DailyCommits {
 	if len(available) == 0 && len(allUserCommits) == 0 {
 		return nil
 	}
@@ -421,16 +426,29 @@ func BuildFullMonthSchedule(targetMonth, targetYear int, available []DailyCommit
 		loc = time.FixedZone("WIB", 7*3600)
 	}
 
-	first := time.Date(targetYear, time.Month(targetMonth), 1, 0, 0, 0, 0, loc)
+	firstOfMonth := time.Date(targetYear, time.Month(targetMonth), 1, 0, 0, 0, 0, loc)
+	lastDayOfMonth := firstOfMonth.AddDate(0, 1, -1).Day()
+	if startDay < 1 {
+		startDay = 1
+	}
+	if endDay <= 0 || endDay > lastDayOfMonth {
+		endDay = lastDayOfMonth
+	}
+	if startDay > endDay {
+		return nil
+	}
+
+	startDate := time.Date(targetYear, time.Month(targetMonth), startDay, 0, 0, 0, 0, loc)
+	endDate := time.Date(targetYear, time.Month(targetMonth), endDay, 0, 0, 0, 0, loc)
 
 	byDate := make(map[string]DailyCommits, len(available))
 	for _, d := range available {
 		byDate[d.Date.In(loc).Format("2006-01-02")] = d
 	}
 
-	// Catat semua commit yang sudah dipakai pada tanggal eksak di bulan target.
+	// Catat semua commit yang sudah dipakai pada tanggal eksak di rentang target.
 	usedIDs := make(map[string]bool)
-	for cur := first; int(cur.Month()) == targetMonth; cur = cur.AddDate(0, 0, 1) {
+	for cur := startDate; !cur.After(endDate); cur = cur.AddDate(0, 0, 1) {
 		if cur.Weekday() == time.Saturday || cur.Weekday() == time.Sunday {
 			continue
 		}
@@ -483,7 +501,7 @@ func BuildFullMonthSchedule(targetMonth, targetYear int, available []DailyCommit
 	unusedIdx := 0
 	allIdx := 0
 
-	for cur := first; int(cur.Month()) == targetMonth; cur = cur.AddDate(0, 0, 1) {
+	for cur := startDate; !cur.After(endDate); cur = cur.AddDate(0, 0, 1) {
 		wd := cur.Weekday()
 		if wd == time.Saturday || wd == time.Sunday {
 			continue

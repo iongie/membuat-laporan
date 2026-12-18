@@ -31,6 +31,8 @@ type Config struct {
 	OutputPath       string
 	Month            int
 	Year             int
+	StartDay         int
+	EndDay           int
 	MaxCommitsPerDay int
 	DryRun           bool
 	Repos            []RepoConfig
@@ -44,6 +46,8 @@ func Load(args []string) (Config, error) {
 	envPath := fs.String("env", ".env", "Path ke file .env")
 	month := fs.Int("month", int(now.Month()), "Bulan laporan (1-12)")
 	year := fs.Int("year", now.Year(), "Tahun laporan (mis. 2026)")
+	startDay := fs.Int("start-day", 1, "Tanggal awal laporan (1-31)")
+	endDay := fs.Int("end-day", 0, "Tanggal akhir laporan (1-31, 0 = akhir bulan)")
 	templatePath := fs.String("template", "", "Path template .docx")
 	reposPath := fs.String("repos", "", "Path file konfigurasi repos.json")
 	outputPath := fs.String("output", "", "Path file output .docx")
@@ -64,6 +68,15 @@ func Load(args []string) (Config, error) {
 	if *year < 2000 || *year > 2100 {
 		return Config{}, fmt.Errorf("tahun tidak valid: %d", *year)
 	}
+	if *startDay < 1 || *startDay > 31 {
+		return Config{}, fmt.Errorf("start-day tidak valid: %d (harus 1-31)", *startDay)
+	}
+	if *endDay < 0 || *endDay > 31 {
+		return Config{}, fmt.Errorf("end-day tidak valid: %d (harus 0-31)", *endDay)
+	}
+	if *endDay > 0 && *endDay < *startDay {
+		return Config{}, fmt.Errorf("end-day (%d) tidak boleh lebih kecil dari start-day (%d)", *endDay, *startDay)
+	}
 
 	cfg := Config{
 		GitLabBaseURL:    strings.TrimRight(envOrDefault("GITLAB_BASE_URL", "https://gitlab.com"), "/"),
@@ -75,6 +88,8 @@ func Load(args []string) (Config, error) {
 		OutputPath:       strings.TrimSpace(*outputPath),
 		Month:            *month,
 		Year:             *year,
+		StartDay:         *startDay,
+		EndDay:           *endDay,
 		MaxCommitsPerDay: 3,
 		DryRun:           *dryRun,
 	}

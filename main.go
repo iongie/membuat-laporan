@@ -60,9 +60,20 @@ func run(args []string) error {
 			gitlab.IndonesianMonth(sourceMonth), sourceYear)
 	}
 
-	schedule := gitlab.BuildFullMonthSchedule(cfg.Month, cfg.Year, days, allUserCommits, loc)
-	fmt.Printf("Menyiapkan %d hari kerja penuh untuk %s %d (maksimal %d commit/tanggal). Mengambil git diff & merangkum dengan %s...\n",
-		len(schedule), gitlab.IndonesianMonth(cfg.Month), cfg.Year, cfg.MaxCommitsPerDay, cfg.OllamaModel)
+	schedule := gitlab.BuildDateRangeSchedule(cfg.Month, cfg.Year, cfg.StartDay, cfg.EndDay, days, allUserCommits, loc)
+	if len(schedule) == 0 {
+		return fmt.Errorf("tidak ada hari kerja pada rentang tanggal yang dipilih")
+	}
+	rangeLabel := "1 bulan penuh"
+	if cfg.StartDay > 1 || cfg.EndDay > 0 {
+		endDisplay := cfg.EndDay
+		if endDisplay == 0 {
+			endDisplay = time.Date(cfg.Year, time.Month(cfg.Month)+1, 0, 0, 0, 0, 0, loc).Day()
+		}
+		rangeLabel = fmt.Sprintf("tanggal %d-%d", cfg.StartDay, endDisplay)
+	}
+	fmt.Printf("Menyiapkan %d hari kerja (%s) untuk %s %d (maksimal %d commit/tanggal). Mengambil git diff & merangkum dengan %s...\n",
+		len(schedule), rangeLabel, gitlab.IndonesianMonth(cfg.Month), cfg.Year, cfg.MaxCommitsPerDay, cfg.OllamaModel)
 
 	diffCache := make(map[string]string)
 	entries := make([]docx.Entry, 0, len(schedule))

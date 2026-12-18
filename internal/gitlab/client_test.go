@@ -120,3 +120,21 @@ func TestFilterCommitsByUser(t *testing.T) {
 	}
 }
 
+func TestBuildDateRangeSchedule_CustomRange(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	allUser := []Commit{
+		{ID: "c1", ShortID: "c1", Title: "feat: satu", ProjectName: "APP", ProjectURL: "https://app.test"},
+	}
+	// Desember 2026 tanggal 1-21 memiliki 15 hari kerja (Senin-Jumat).
+	got := BuildDateRangeSchedule(12, 2026, 1, 21, nil, allUser, loc)
+	if len(got) != 15 {
+		t.Fatalf("diharapkan 15 hari kerja untuk 1-21 Desember 2026, dapat %d", len(got))
+	}
+	if got[0].DateLabel != "Selasa, 01 Desember 2026" {
+		t.Fatalf("hari pertama salah: %s", got[0].DateLabel)
+	}
+	if got[len(got)-1].DateLabel != "Senin, 21 Desember 2026" {
+		t.Fatalf("hari terakhir salah: %s", got[len(got)-1].DateLabel)
+	}
+}
+
